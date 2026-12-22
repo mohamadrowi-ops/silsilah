@@ -21,7 +21,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}
 </style></head><body><main>
 <h1>Jejak Silsilah Keluarga</h1><small id="sum"></small><input id="pin" type="password" hidden aria-label="PIN pengisi" placeholder="PIN" autocomplete="off"><button id="buka" hidden class="p">Buka data</button><div id="conn" hidden><input id="api" placeholder="Tempel alamat Apps Script (https://script.google.com/.../exec)"><button id="sapi" class="p">Sambungkan ke Google Sheet</button></div>
-<nav><button data-v="tree">Daftar</button><button data-v="chart">Gambar silsilah</button><button data-v="add" class="p">Tambah anggota</button><button data-v="spread">Sebaran</button><button data-v="data">Cadangan</button><a href="https://jejak-silsilah-keluarga.netlify.app/graf.html" target="_blank" rel="noopener" style="display:inline-block;padding:8px 12px;border:1px solid #0f6b57;border-radius:6px;color:inherit;text-decoration:none">Graf Family ↗</a></nav>
+<nav><button data-v="tree">Daftar</button><button data-v="chart">Gambar silsilah</button><button data-v="add" class="p">Tambah anggota</button><button data-v="spread">Sebaran</button><button data-v="data">Cadangan</button><a href="graf.html" target="_blank" rel="noopener" style="display:inline-block;padding:8px 12px;border:1px solid #0f6b57;border-radius:6px;color:inherit;text-decoration:none">Graf Family ↗</a></nav>
 <div id="app"></div></main>
 <script>
 const K='silsilah-v1',$=s=>document.querySelector(s),app=$('#app');
