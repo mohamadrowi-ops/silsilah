@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jejak Silsilah Keluarga</title>
+<meta name="claude:search" content="Pencatat silsilah keluarga besar berupa daftar berjenjang bernomor. Bisa menambah anggota, mencari nama atau inisial, melacak garis keturunan, dan melihat sebaran keluarga.">
+<style>
+:root{--bg:#f3f7f5;--card:#fff;--ink:#17302a;--mute:#5d736c;--line:#cbdad4;--acc:#0f6b57;--on:#fff;--warn:#9a6200;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c19;--card:#172824;--ink:#e3efeb;--mute:#94ada5;--line:#2d463f;--acc:#62c9ae;--on:#08211b;--warn:#e3b45a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1c19;--card:#172824;--ink:#e3efeb;--mute:#94ada5;--line:#2d463f;--acc:#62c9ae;--on:#08211b;--warn:#e3b45a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}h1{font:700 26px Georgia,serif;margin:0}h2{font-size:17px;margin:20px 0 8px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}
+input,select,textarea{width:100%;margin:3px 0}button{cursor:pointer}.p{background:var(--acc);color:var(--on);border-color:var(--acc)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.ini{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--acc);display:grid;place-items:center;font-weight:700;font-size:13px}
+.q .ini{border-style:dashed;border-color:var(--warn)}.nm{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}small{color:var(--mute);display:block}
+.tg{width:30px;flex:none;padding:4px 0}
+.t{overflow:auto;padding-bottom:12px}.t ul{display:flex;justify-content:center;margin:0;padding:18px 0 0;position:relative}.t>ul{width:max-content;margin:auto;padding:0}.t li{list-style:none;position:relative;display:flex;flex-direction:column;align-items:center;padding:18px 4px 0}.t li:before{content:'';position:absolute;top:0;left:0;right:0;border-top:2px solid var(--mute)}.t li:first-child:before{left:50%}.t li:last-child:before{right:50%}.t li:after,.t li>ul:before{content:'';position:absolute;top:0;left:50%;height:18px;border-left:2px solid var(--mute)}.t>ul>li:before,.t>ul>li:after{display:none}.t button{width:104px;font-size:13px;overflow-wrap:anywhere}
+.t button.mh{background:var(--acc);color:var(--on)}.t button.mh small{color:var(--on)}.t button.me{border:4px solid var(--warn)}.t button.bk{opacity:.45}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}
+</style></head><body><main>
+<h1>Jejak Silsilah Keluarga</h1><small id="sum"></small><input id="pin" type="password" hidden aria-label="PIN pengisi" placeholder="PIN" autocomplete="off"><button id="buka" hidden class="p">Buka data</button><div id="conn" hidden><input id="api" placeholder="Tempel alamat Apps Script (https://script.google.com/.../exec)"><button id="sapi" class="p">Sambungkan ke Google Sheet</button></div>
+<nav><button data-v="tree">Daftar</button><button data-v="chart">Gambar silsilah</button><button data-v="add" class="p">Tambah anggota</button><button data-v="spread">Sebaran</button><button data-v="data">Cadangan</button><a href="https://jejak-silsilah-keluarga.netlify.app/graf.html" target="_blank" rel="noopener" style="display:inline-block;padding:8px 12px;border:1px solid #0f6b57;border-radius:6px;color:inherit;text-decoration:none">Graf Family ↗</a></nav>
+<div id="app"></div></main>
+<script>
+const K='silsilah-v1',$=s=>document.querySelector(s),app=$('#app');
+let D=[],view='tree',open={},q='',sel=null,ok=true;
+try{D=JSON.parse(localStorage.getItem(K))||[]}catch(e){ok=false}
+const GS=typeof google!=='undefined'&&!!google.script;let API='';try{API=localStorage.getItem('silsilah-api')||''}catch(e){}
+const SH=GS||/^https:\/\/script\.google\.com\//.test(API),PRIVAT=!SH&&location.protocol=='https:'&&!/claude/i.test(location.hostname);let siap=!SH;if(SH)D=[];
+const api=(aksi,data)=>new Promise((ok,no)=>{const req={aksi,data,pin:$('#pin').value.trim()};
+if(GS)google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(req);
+else fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(req)}).then(r=>r.json()).then(j=>j.error?no(new Error(j.error)):ok(j.r)).catch(()=>no(new Error('Tidak bisa terhubung. Cek alamat Apps Script dan sinyal.')))});
+const galat=(t,e)=>{alertBox(t+String(e&&e.message||e).replace(/^\w*Error:\s*|^Exception:\s*/,'')+'.');$('#sum').style.color='#d64541';scrollTo(0,0)};
+const link=p=>{const a=get(p.par2),c=D.filter(x=>x.par2==p.id);return (a?'<small>↔ juga anak '+esc(a.nama)+' ('+code(a)+')</small>':'')+(c.length?'<small>↔ anak juga: '+c.map(x=>esc(x.nama)+' ('+code(x)+')').join(', ')+'</small>':'')};
+const save=()=>{if(SH){if(!siap){alertBox('Belum tersimpan: ketik PIN dan ketuk Buka data dulu.');return}alertBox('Menyimpan…');api('simpan',D).then(()=>alertBox('Tersimpan di Google Sheet.')).catch(e=>galat('TIDAK tersimpan: ',e));return}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alertBox('Gagal menyimpan. Salin data lewat menu Cadangan.')}};
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const get=id=>D.find(x=>x.id==id),kids=id=>D.filter(x=>(x.par||0)==id);
+const ini=n=>n.trim().split(/\s+/).slice(0,3).map(w=>w[0]).join('').toUpperCase();
+const code=p=>{const c=(p.par?code(get(p.par))+'.':'')+(kids(p.par||0).indexOf(p)+1);return c};
+const path=p=>p.par?[...path(get(p.par)),p]:[p];
+const nid=()=>D.reduce((m,x)=>Math.max(m,x.id),0)+1;
+function alertBox(t){$('#sum').style.color='';$('#sum').textContent=t}
+function row(p,depth,flat){const k=kids(p.id);
+return `<div class="row ${p.ok?'':'q'}" style="padding-left:${Math.min(depth,7)*14}px">
+${flat?'':`<button class="tg" data-t="${p.id}" aria-label="Buka cabang" ${k.length?'':'style="visibility:hidden"'}>${open[p.id]?'−':'+'}</button>`}
+<span class="ini">${esc(ini(p.nama))}</span><span class="nm" data-s="${p.id}" tabindex="0">${esc(p.nama)}${p.wafat?' (alm.)':''}
+<small>${code(p)}, generasi ${path(p).length}${p.pas?', pasangan: '+esc(p.pas):''}${p.bawa?', anak bawaan '+esc(p.bawa):''}${k.length?', '+k.length+' anak':''}</small>${link(p)}</span></div>`}
+const branch=(p,d)=>row(p,d)+(open[p.id]?kids(p.id).map(c=>branch(c,d+1)).join(''):'');
+function list(){const s=q.toLowerCase();
+$('#list').innerHTML=s?D.filter(p=>(p.nama+' '+ini(p.nama)+' '+(p.pas||'')+' '+code(p)).toLowerCase().includes(s)).map(p=>row(p,0,1)).join('')||'<p>Tidak ditemukan.</p>'
+:kids(0).map(p=>branch(p,0)).join('')||'<p>Belum ada data. Mulai dari leluhur tertua lewat “Tambah anggota”.</p>'}
+const RW=/\s*\((almh?)\.?\)/i;
+const fpo=p=>{try{return JSON.parse(p.fp||'{}')}catch(e){return {}}};
+const inFoto=(v,l)=>`<small>${l}${v?' (sudah ada, pilih untuk mengganti)':''}</small><input type="file" accept="image/*" class="fo" data-foto="${esc(v||'')}" aria-label="${l}">`;
+document.addEventListener('change',e=>{const t=e.target;if(!t.classList||!t.classList.contains('fo')||!t.files[0])return;const u=URL.createObjectURL(t.files[0]),r=new FileReader();
+r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,96,96);t.dataset.foto=c.toDataURL('image/jpeg',.7)};im.onerror=()=>alertBox('Foto tidak terbaca, pilih foto lain.');im.src=r.result};r.readAsDataURL(t.files[0])});
+function pasForm(s,fp={},dg=''){const sudah=String(dg||'').split('|');const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+return '<div>Pasangan (satu nama per kotak)</div>'+Array.from({length:Math.max(4,l.length+1)},(_,i)=>{const x=l[i]||'',m=x.match(RW);return `<div><div style="display:flex;gap:8px;align-items:center"><input class="pn" aria-label="Nama pasangan ${i+1}" placeholder="Pasangan ${i+1}" data-a="${m?m[1].toLowerCase():'alm'}" value="${esc(x.replace(RW,''))}"><label style="white-space:nowrap"><input type="checkbox" style="width:auto" ${m?'checked':''}> wafat</label></div><label><input type="checkbox" class="dg" style="width:auto" ${x&&sudah.includes(nm(x))?'checked':''}> sudah digauli (hubungan suami istri)</label>${x?inFoto(fp[nm(x)],'Foto pasangan '+(i+1)):`<input type="file" accept="image/*" class="fo" data-foto="" aria-label="Foto pasangan ${i+1}">`}</div>`}).join('')}
+const fotoPas=()=>JSON.stringify(Object.fromEntries([...document.querySelectorAll('.pn')].map(e=>[nm(e.value.replace(/,/g,' ')),e.parentNode.parentNode.querySelector('.fo').dataset.foto]).filter(a=>a[0]&&a[1])));
+const pasNilai=()=>[...document.querySelectorAll('.pn')].map(e=>{const n=e.value.replace(/,/g,' ').trim();return n&&n+(e.parentNode.querySelector('[type=checkbox]').checked?' ('+e.dataset.a+'.)':'')}).filter(Boolean).join(', ');
+function form(p){const parent=p.id?p.par:p.par||sel||0,ban=p.id?D.filter(x=>path(x).includes(p)):[];
+return `<div class="box"><label>Nama<input id="f-n" value="${esc(p.nama)}"></label>
+<label>Jenis kelamin<select id="f-j"><option value="">Belum diisi</option><option value="L" ${p.jk=='L'?'selected':''}>Laki-laki</option><option value="P" ${p.jk=='P'?'selected':''}>Perempuan</option></select></label>${inFoto(p.foto,'Foto')}${p.foto?'<label><input type="checkbox" id="f-x" style="width:auto"> Hapus foto</label><br>':''}<label>Anak dari<select id="f-p"><option value="0">Leluhur (paling atas)</option>${D.filter(x=>!ban.includes(x)).map(x=>`<option value="${x.id}" ${x.id==parent?'selected':''}>${code(x)} ${esc(x.nama)}</option>`).join('')}</select></label>
+<label>Orang tua dari garis lain (untuk menyambung dua keluarga)<select id="f-o"><option value="0">Tidak ada</option>${D.filter(x=>!ban.includes(x)).map(x=>`<option value="${x.id}" ${x.id==p.par2?'selected':''}>${code(x)} ${esc(x.nama)}</option>`).join('')}</select></label>
+${pasForm(p.pas,fpo(p),p.dg)}<label>Anak dari pernikahan dengan<select id="f-m">${opsiNikah(parent,p.mr)}</select></label><label>Anak bawaan dari (isi hanya untuk anak tiri)<input id="f-t" value="${esc(p.bawa)}"></label><label>Domisili (kota)<input id="f-k" value="${esc(p.kota)}"></label>
+<label><input type="checkbox" id="f-w" style="width:auto" ${p.wafat?'checked':''}> Sudah wafat</label><br>
+<label><input type="checkbox" id="f-v" style="width:auto" ${p.ok?'checked':''}> Data sudah dicek (valid)</label><br>
+<button class="p" data-save="${p.id||0}">Simpan</button></div>`}
+function count(f){const m={};D.forEach(p=>{const k=f(p);m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="row"><span class="nm">${esc(k)}</span><b>${n}</b></div>`).join('')}
+let fokus=0;
+function ikuti(){const t=$('.t');if(view!='chart'||!t)return;const b=bagan(),p=b.POS[fokus];
+ if(!p){t.scrollLeft=(t.scrollWidth-t.clientWidth)/2;return}
+ t.querySelector('svg').insertAdjacentHTML('beforeend',`<circle cx="${p[0]}" cy="${p[1]}" r="28" fill="none" stroke="#e0a020" stroke-width="4" pointer-events="none"><animate attributeName="r" values="26;44" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle>`);
+ t.scrollLeft=p[0]*z-t.clientWidth/2;t.scrollTop=p[1]*z-t.clientHeight/2;
+ scrollTo(0,scrollY+t.getBoundingClientRect().top+p[1]*z-t.scrollTop-innerHeight/2)}
+function render(){queueMicrotask(ikuti);
+const sp=D.reduce((n,p)=>n+String(p.pas||'').split(',').filter(s=>s.trim()).length,0);
+$('#sum').textContent=`${D.length} anggota utama + ${sp} pasangan = ${D.length+sp} jiwa, ${D.filter(p=>p.ok).length} data keturunan sudah valid`+(ok?'':'. Penyimpanan tidak terbaca.');
+if(view=='tree'){app.innerHTML=`<input id="q" placeholder="Cari nama, inisial, atau kode" value="${esc(q)}"><small>Lingkaran putus-putus berarti belum dicek. Ketuk nama untuk melihat jejaknya.</small><div id="list"></div>`;list()}
+else if(view=='chart')app.innerHTML=D.length?`<nav><button data-z="-1">Perkecil</button><button data-z="1">Perbesar</button><button id="fit">Lihat utuh</button><button id="png" class="p">Jadikan gambar</button></nav><div id="out"></div>${mh&&get(mh)?`<p>Mahram bagi <b>${esc(get(mh).nama)}</b>: lingkaran berbingkai hijau. Yang pudar: bukan mahram secara nasab menurut data. <button data-mh="0">Hapus warna</button></p>`:''}<small>Geser ke samping untuk melihat semua. Ketuk lingkaran untuk membuka orangnya. Merah: wafat. Garis putus-putus: anak bawaan. Garis oranye titik-titik: orang yang sama di dua keluarga.</small><div class="t">${svg(bagan(),z)}</div>`:'<p>Belum ada data. Isi lewat “Tambah anggota”.</p>';
+else if(view=='add')app.innerHTML=back+form({});
+else if(view=='person'){const p=get(sel);app.innerHTML=`${back}<h2>Jejak ${esc(p.nama)}</h2>${path(p).map((x,i)=>row(x,i,1)).join('')}
+${get(p.par2)?`<h2>Jejak dari garis lain</h2>${[...path(get(p.par2)),p].map((x,i)=>row(x,i,1)).join('')}`:''}
+${daftar(p)}
+<nav><button class="p" data-v="add">Tambah anaknya</button><button data-del="${p.id}">Hapus</button></nav><h2>Ubah data</h2>${form(p)}`}
+else if(view=='spread')app.innerHTML=!D.length?'<p>Belum ada data.</p>':`<h2>Per cabang leluhur</h2>${count(p=>{const a=path(p);return (a[1]||a[0]).nama})}<h2>Per generasi</h2>${count(p=>'Generasi '+path(p).length)}<h2>Per domisili</h2>${count(p=>p.kota||'Belum diisi')}<small>Sebaran menghitung keturunan, pasangan tidak termasuk.</small>`;
+else app.innerHTML=`<p>Data hanya tersimpan di browser perangkat ini. Salin teks di bawah dan simpan di catatan atau WA secara rutin. Untuk memulihkan, tempel lalu ketuk Pulihkan.</p><textarea id="bk" rows="10">${esc(JSON.stringify(D))}</textarea><nav><button class="p" id="cp">Salin data</button><button id="rs">Pulihkan</button></nav><small id="msg"></small>`}
+let armed,z=1;
+const back='<nav><button data-v="tree">← Kembali ke daftar</button></nav>';
+let mh=0;
+const bio=p=>{const r=get(p.par);if(!r||p.bawa)return 0;const sp=pasangan(r),n=p.mr||(sp.length==1?sp[0].n:'');return n?'b'+p.par+':'+nm(n):0};
+const digauli=(r,n)=>String(r.dg||'').split('|').includes(nm(n));
+const tiriPas=a=>{const r=get(a.par),b=r&&!a.bawa&&bio(a);if(!b)return [];return pasangan(r).filter(q=>'b'+a.par+':'+nm(q.n)!=b&&((r.jk=='L'&&a.jk=='L')||(r.jk=='P'&&a.jk=='P'&&digauli(r,q.n))))};
+const ortu=p=>[p.bawa?'b'+p.par+':'+nm(p.bawa):p.par,bio(p),p.par2].filter(Boolean);
+const ortuPas=p=>[...leluhur(p)].filter(o=>typeof o=='string').map(o=>{const i=o.indexOf(':'),r=get(+o.slice(1,i));return r&&pasangan(r).find(q=>nm(q.n)==o.slice(i+1))}).filter(Boolean);
+const leluhur=(p,s=new Set())=>{ortu(p).forEach(o=>{if(!s.has(o)){s.add(o);const x=typeof o=='number'&&get(o);if(x)leluhur(x,s)}});return s};
+function ibuTiri(x,y){const r=get(y.par),k=r&&!y.bawa&&bio(y);return !!(k&&r.jk=='L'&&y.jk=='L'&&x.jk=='P'&&pasangan(r).some(q=>nm(q.n)==nm(x.nama)&&'b'+r.id+':'+nm(q.n)!=k))}
+function mahram(a,b){if(a.id==b.id)return '';const A=leluhur(a),B=leluhur(b),pa=ortu(a),pb=ortu(b);
+if(A.has(b.id))return 'orang tua / leluhur';if(B.has(a.id))return 'anak / keturunan';
+if(pa.some(o=>pb.includes(o)))return 'saudara (kandung, seayah, atau seibu)';
+if(pa.some(o=>B.has(o)))return 'keturunan saudara (keponakan)';if(pb.some(o=>A.has(o)))return 'paman / bibi';
+const c=a.bawa&&a.par==b.id?a:b.bawa&&b.par==a.id?b:0;if(c){const r=c==a?b:a;if(!r.jk||!c.jk)return 'tiri (isi jenis kelamin untuk memastikan)';if(r.jk=='P'&&c.jk=='L')return 'ibu tiri dan anak tiri';if(r.jk=='L'&&c.jk=='P'&&digauli(r,c.bawa))return 'ayah tiri dan anak tiri';}if(ibuTiri(a,b))return 'anak tiri laki-laki (dari suami)';if(ibuTiri(b,a))return 'ibu tiri (istri ayah)';return ''}
+const tanda=p=>{const a=mh&&get(mh);return !a?'':a.id==p.id?'me':mahram(a,p)?'mh':'bk'};
+const daftar=p=>{const l=D.filter(x=>mahram(p,x)),op=ortuPas(p),tp=tiriPas(p);return `<h2>Mahram terdata (${l.length+op.length+tp.length})</h2><small>Berlaku untuk lawan jenis. Belum termasuk persusuan, mertua, dan menantu.</small>${op.map(q=>`<div class="row"><span class="nm">${esc(q.n)}<small>orang tua / leluhur</small></span></div>`).join('')}${tp.map(q=>`<div class="row"><span class="nm">${esc(q.n)}<small>orang tua tiri</small></span></div>`).join('')}${l.map(x=>`<div class="row"><span class="nm" data-s="${x.id}">${esc(x.nama)}<small>${mahram(p,x)}</small></span></div>`).join('')}<nav><button class="p" data-mh="${p.id}">Warnai di gambar</button></nav>`};
+const node=p=>`<li><button class="${tanda(p)}" data-s="${p.id}"><b>${esc(ini(p.nama))}</b><br>${esc(p.nama)}${p.wafat?' (alm.)':''}<small>${p.pas?'+ '+esc(p.pas):''}${p.bawa?' (bawaan '+esc(p.bawa)+')':''}</small>${link(p)}</button>${kids(p.id).length?'<ul>'+kids(p.id).map(node).join('')+'</ul>':''}</li>`;
+const nm=x=>String(x||'').replace(RW,'').trim().toLowerCase();
+const pasangan=p=>String(p.pas||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>({n:x.replace(RW,''),w:RW.test(x)}));
+const opsiNikah=(par,v)=>'<option value="">Belum ditentukan</option>'+(get(par)?pasangan(get(par)):[]).map(q=>`<option ${q.n==v?'selected':''}>${esc(q.n)}</option>`).join('');
+function bagan(){const G=84,T=165;
+const lay=p=>{const sp=pasangan(p),me=sp.length>1?1:0,c=sp.map(q=>({n:q.n,w:q.w,q:D.find(x=>nm(x.nama)==nm(q.n))}));c.splice(me,0,{n:p.nama,w:p.wafat,q:p,me:1});
+const g=c.map(()=>({biasa:[],bawa:[]}));let umum=[];
+kids(p.id).forEach(k=>{const b=c.findIndex(x=>!x.me&&k.bawa&&nm(x.n)==nm(k.bawa));if(b>=0){g[b].bawa.push(lay(k));return}
+let i=c.findIndex(x=>!x.me&&k.mr&&nm(x.n)==nm(k.mr));if(i<0&&sp.length==1)i=c.findIndex(x=>!x.me);if(i<0)i=me;g[i].biasa.push(lay(k))});
+const set=[];c.forEach((x,i)=>{const dx=x.me?0:(i<me?G/2:-G/2);if(g[i].biasa.length)set.push({x:i*G+G/2+dx,y:36,k:g[i].biasa});if(g[i].bawa.length)set.push({x:i*G+G/2,y:60+26,k:g[i].bawa,d:1})});
+const kw=set.flatMap(t=>t.k).reduce((a,k)=>a+k.w,0),cw=c.length*G;return{p,c,set,kw,cw,w:Math.max(kw,cw)+16}};
+const out=[],POS={},LK=[];let H=0;
+const L=(x1,y1,x2,y2,d)=>out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#456" stroke-width="2"${d?' stroke-dasharray="5 4"':''}/>`);
+const T_=(x,y,t,a='')=>out.push(`<text x="${x}" y="${y}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#17302a" ${a}>${esc(t)}</text>`);
+let nf=0;const draw=(n,left,top)=>{const x0=left+(n.w-n.cw)/2,cy=top+30,at=i=>x0+i*G+G/2,a=mh&&get(mh);H=Math.max(H,top+120);
+if(n.c.length>1)L(at(0),cy,at(n.c.length-1),cy);
+let kx=left+(n.w-n.kw)/2;n.set.forEach((t,j)=>{const sx=x0+t.x,bus=top+T-34+j*8,mid=[];L(sx,top+(t.d?t.y+22:30),sx,bus,t.d);if(t.d)L(sx,cy+23,sx,top+t.y+22,1);
+t.k.forEach(k=>{const me=k.c.findIndex(x=>x.me),m=kx+(k.w-k.cw)/2+me*G+G/2;mid.push(m);L(m,bus,m,top+T+7,t.d);draw(k,kx,top+T);kx+=k.w});L(Math.min(sx,...mid),bus,Math.max(sx,...mid),bus,t.d)});
+n.c.forEach((q,i)=>{const x=at(i);if(q.me)POS[n.p.id]=[x,cy];else if(q.q)LK.push([x,cy,q.q.id]);const o=q.q,me=a&&o&&o.id==a.id,hj=a&&!me&&!!((!q.me&&n.p.id==a.par&&tiriPas(a).some(x=>nm(x.n)==nm(q.n)))||(o&&mahram(a,o))||(!q.me&&leluhur(a).has('b'+n.p.id+':'+nm(q.n))));
+const ft=q.me?n.p.foto:fpo(n.p)[nm(q.n)]||(o&&o.foto),id='k'+(++nf);
+out.push(`<g data-s="${(o||n.p).id}" style="cursor:pointer" opacity="${a&&!me&&!hj?.4:1}"><circle cx="${x}" cy="${cy}" r="23" fill="${q.w?'#d64541':hj?'#62c9ae':'#fff'}" stroke="${me?'#e0a020':hj?'#0f6b57':q.w&&ft?'#d64541':'#456'}" stroke-width="${me||hj||(q.w&&ft)?5:2}"/>`);
+if(ft)out.push(`<clipPath id="${id}"><circle cx="${x}" cy="${cy}" r="20.5"/></clipPath><image href="${esc(ft)}" x="${x-20.5}" y="${cy-20.5}" width="41" height="41" clip-path="url(#${id})"/>`);else
+T_(x,cy+4,ini(q.n),`font-weight="bold" style="fill:${q.w?'#fff':'#17302a'}"`);(String(q.n).match(/.{1,13}(\s|$)|\S{1,13}/g)||[]).slice(0,2).forEach((t,j)=>T_(x,cy+38+j*13,t.trim(),'stroke="#fff" stroke-width="5" paint-order="stroke"'));if(q.me)T_(x,cy+64,code(n.p),'style="fill:#5d736c"');out.push('</g>')})};
+let w=0;kids(0).filter(r=>kids(r.id).length||!D.some(x=>x!=r&&pasangan(x).some(q=>nm(q.n)==nm(r.nama)))).forEach(r=>{const n=lay(r);draw(n,w,10);w+=n.w+24});
+LK.forEach(([x,y,t])=>{const p=POS[t];if(p&&(Math.abs(p[0]-x)>1||Math.abs(p[1]-y)>1)){const c=Math.max(4,Math.min(y,p[1])-70);out.splice(1,0,`<path d="M${x} ${y} Q${(x+p[0])/2} ${c} ${p[0]} ${p[1]}" fill="none" stroke="#e08a00" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>`)}});
+return{w,h:H,POS,s:`<rect width="${w}" height="${H}" fill="#fff"/>${out.join('')}`}}
+const svg=(b,k)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${b.w*k}" height="${b.h*k}" viewBox="0 0 ${b.w} ${b.h}">${b.s}</svg>`;
+function gambar(){const b=bagan(),k=Math.min(2,12000/b.w,Math.sqrt(16e6/(b.w*b.h))),im=new Image();
+im.onload=()=>{const c=document.createElement('canvas');c.width=b.w*k;c.height=b.h*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u=c.toDataURL('image/png');$('#out').innerHTML=`<p><a href="${u}" download="silsilah.png" style="color:var(--acc)">Unduh gambar</a> (atau tekan lama gambarnya, lalu simpan)</p><img src="${u}" alt="Silsilah lengkap" style="max-width:100%">`};
+im.onerror=()=>$('#out').textContent='Gagal membuat gambar.';im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg(b,k))}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v],[data-t],[data-s],[data-save],[data-del],[data-z],[data-mh],#cp,#rs,#fit,#png');if(!t)return;const d=t.dataset;
+if(d.mh){mh=+d.mh;if(mh)view='chart';render()}
+else if(d.v){if(d.v!='add')sel=null;else if(view!='person')sel=null;view=d.v;render()}
+else if(d.z){z=Math.min(1.5,Math.max(.1,z+d.z*.2));render()}
+else if(t.id=='fit'){z=1;render();z=Math.min(1,$('.t').clientWidth/bagan().w);render()}
+else if(t.id=='png')gambar();
+else if(d.t){open[d.t]=!open[d.t];list()}
+else if(d.s){sel=+d.s;fokus=sel;view='person';render();scrollTo(0,0)}
+else if(d.save!==undefined){if(SH&&!$('#pin').value.trim()){alertBox('Isi PIN dulu di kotak paling atas.');$('#sum').style.color='#d64541';$('#pin').focus();scrollTo(0,0);return}const nama=$('#f-n').value.trim();if(!nama){$('#f-n').focus();return}
+let p=get(+d.save);if(!p){p={id:nid()};D.push(p)}
+Object.assign(p,{nama,par:+$('#f-p').value,par2:+$('#f-o').value,pas:pasNilai(),jk:$('#f-j').value,dg:[...document.querySelectorAll('.pn')].filter(e=>e.parentNode.parentNode.querySelector('.dg').checked).map(e=>nm(e.value.replace(/,/g,' '))).filter(Boolean).join('|'),fp:fotoPas(),foto:$('#f-x')&&$('#f-x').checked?'':document.querySelector('.fo').dataset.foto,mr:$('#f-m').value,bawa:$('#f-t').value.trim(),kota:$('#f-k').value.trim(),wafat:$('#f-w').checked,ok:$('#f-v').checked});
+path(p).forEach(x=>open[x.id]=true);fokus=p.id;save();view='tree';sel=null;q='';render()}
+else if(d.del){const id=+d.del;if(kids(id).length){t.textContent='Masih punya anak, tidak bisa dihapus';return}
+if(armed!==id){armed=id;t.textContent='Ketuk lagi untuk hapus';return}
+D=D.filter(x=>x.id!=id);D.forEach(x=>{if(x.par2==id)x.par2=0});save();view='tree';sel=null;render()}
+else if(t.id=='cp'){$('#bk').select();(navigator.clipboard?navigator.clipboard.writeText($('#bk').value):Promise.reject()).then(()=>$('#msg').textContent='Tersalin.').catch(()=>$('#msg').textContent='Salin manual teks yang terpilih.')}
+else{try{const a=JSON.parse($('#bk').value);if(!Array.isArray(a)||!a.every(x=>x.id&&typeof x.nama=='string'))throw 0;D=a.map(x=>({...x,id:+x.id,par:+x.par||0,par2:+x.par2||0}));D.forEach(path);save();render()}catch(err){$('#msg').textContent='Teks cadangan tidak terbaca. Tempel utuh, lalu coba lagi.'}}});
+document.addEventListener('input',e=>{if(e.target.id=='q'){q=e.target.value;list()}});
+document.addEventListener('change',e=>{if(e.target.id=='f-p')$('#f-m').innerHTML=opsiNikah(+e.target.value)});
+render();
+if(SH){$('#pin').hidden=false;$('#buka').hidden=false;alertBox('Ketik PIN, lalu ketuk Buka data.')}
+else if(PRIVAT)$('#conn').hidden=false;
+document.addEventListener('click',e=>{const i=e.target.id;
+if(i=='buka'){if(!$('#pin').value.trim()){alertBox('Isi PIN dulu.');return}alertBox('Memuat data…');api('muat').then(a=>{D=a;siap=true;render()}).catch(x=>galat('Gagal membuka: ',x))}
+if(i=='sapi'){const u=$('#api').value.trim();if(!/^https:\/\/script\.google\.com\//.test(u)){alertBox('Alamatnya harus dimulai https://script.google.com/');return}try{localStorage.setItem('silsilah-api',u);location.reload()}catch(x){alertBox('Gagal menyimpan alamat.')}}});
+</script></body></html>
